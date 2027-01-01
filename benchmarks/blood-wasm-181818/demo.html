@@ -75,10 +75,9 @@
 </head>
 <body>
   <main>
-    <p class="pill">BlackForge Works · lvl2player · Synthetic Offline Reproduction</p>
     <h1>181,818 route checks later: what Blood WASM gained over optimized JavaScript</h1>
     <p>
-      Interactive synthetic comparison running entirely in your browser (zero external requests, zero proprietary assets).
+      This offline demo uses generated grids and a hand-authored WebAssembly kernel. The recorded Blood results appear separately below.
       Executes 3 warmups + 18 rotated rounds × 512 bounded 16×16 grid route checks across naive JS, typed-array optimized JS, and a self-contained WebAssembly kernel.
     </p>
 
@@ -102,7 +101,7 @@
     </section>
 
     <section class="card" aria-labelledby="lab-heading">
-      <h2 id="lab-heading" style="margin-top:0">Recorded Blood 0.0.24 Lab Measurements (181,818 parity checks)</h2>
+      <h2 id="lab-heading" style="margin-top:0">Recorded Blood 0.0.24 measurements (181,818 parity checks)</h2>
       <table>
         <thead>
           <tr>
@@ -131,15 +130,16 @@
     </section>
   </main>
 
-  <script type="module">
-    import {
+  <script src="./synthetic-grid.js"></script>
+  <script>
+    const {
       baselineRouteJS,
       createOptimizedScratch,
       createSyntheticGrid,
       createWasmSolver,
       median,
       optimizedRouteJS,
-    } from "./synthetic-grid.mjs";
+    } = globalThis.syntheticGrid;
 
     const runBtn = document.getElementById("runBtn");
     const cancelBtn = document.getElementById("cancelBtn");
@@ -268,7 +268,7 @@
           const jsGain = mb / mo;
           const wasmRatio = mo / mw;
           setStatus(`Parity OK · Opt JS ${jsGain.toFixed(2)}× · WASM/Opt ${wasmRatio.toFixed(2)}× (${wasmWins}/18)`, "ok");
-          summaryNote.textContent = `Completed 18 measured rounds (${(WARMUP + ROUNDS) * CALLS} calls per solver). Exact parity verified on every round.`;
+          summaryNote.textContent = `Completed 18 measured rounds (${ROUNDS * CALLS} measured calls per solver). All round checksums matched.`;
         }
       } catch (err) {
         setStatus(`Error: ${err.message}`, "err");

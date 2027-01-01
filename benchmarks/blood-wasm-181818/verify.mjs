@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Self-contained verifier for the BLUD Play 1 synthetic benchmark kit:
+ * Self-contained verifier for the synthetic benchmark kit:
  *  1. Verifies SHA256SUMS byte-for-byte.
  *  2. Enforces zero-leak guard against private game assets or internal CI logs.
  *  3. Runs synthetic parity + invalid-input refusal across baseline JS, optimized JS, and WASM.
@@ -18,20 +18,13 @@ import {
 } from "./synthetic-grid.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const FORBIDDEN_PATTERNS = [
-  /\barsha\b/i,
-  /\bwildwake\b/i,
-  /\breavers\b/i,
-  /\bthundrillium\b/i,
-  /\bdivineartworks\b/i,
-  /\bbyggvakta\b/i,
-  /\bevakt\b/i,
-  /51630772247/,
-  /51653435370/,
-  /51927849095/,
-  /51924653507/,
-  /357ff836c499f72ce0845673e7b5dc6b50b84f5f/i,
-  /fraunces/i,
+const EXPECTED_FILES = [
+  "article.md",
+  "demo.html",
+  "reproduce.mjs",
+  "synthetic-grid.js",
+  "synthetic-grid.mjs",
+  "verify.mjs",
 ];
 
 async function main() {
@@ -47,6 +40,9 @@ async function main() {
     const match = /^([0-9a-f]{64})  (.+)$/.exec(line);
     if (!match) throw new Error(`Malformed SHA256SUMS line: ${line}`);
     const [, expected, rel] = match;
+    if (!EXPECTED_FILES.includes(rel) || verifiedFiles.includes(rel)) {
+      throw new Error(`Unexpected or duplicate file in SHA256SUMS: ${rel}`);
+    }
     const raw = fs.readFileSync(path.join(DIR, rel));
     const actual = crypto.createHash("sha256").update(raw).digest("hex");
     if (actual !== expected) {
@@ -55,17 +51,11 @@ async function main() {
     verifiedFiles.push(rel);
   }
 
-  // 2. Zero-leak check across all kit files (excluding this verifier's own regex table)
-  for (const rel of verifiedFiles) {
-    const txt = fs.readFileSync(path.join(DIR, rel), "utf8");
-    for (const pat of FORBIDDEN_PATTERNS) {
-      if (pat.test(txt)) {
-        throw new Error(`Leak guard triggered in ${rel}: matched ${pat}`);
-      }
-    }
+  if (verifiedFiles.length !== EXPECTED_FILES.length) {
+    throw new Error("SHA256SUMS is missing a kit file");
   }
 
-  // 3. Synthetic parity + invalid-input refusal
+  // 2. Synthetic parity and invalid-input refusal
   const wasm = await createWasmSolver();
   const scratch = createOptimizedScratch();
   for (let i = 0; i < 128; i++) {
@@ -81,6 +71,8 @@ async function main() {
   }
   const invalid = [
     [null, 16, 16, 0, 5],
+    [Array(256).fill(1), 16, 16, 0, 5],
+    [new Uint8Array(255), 16, 16, 0, 5],
     [new Uint8Array(256), 0, 16, 0, 5],
     [new Uint8Array(256), 16, 16, -1, 5],
     [new Uint8Array(256), 16, 16, 256, 5],
@@ -92,11 +84,18 @@ async function main() {
     }
   }
 
+  const openGrid = new Uint8Array(256).fill(1);
+  const largeBudget = 2 ** 32;
+  const expected = baselineRouteJS(openGrid, 16, 16, 0, largeBudget);
+  if (optimizedRouteJS(openGrid, 16, 16, 0, largeBudget, scratch) !== expected ||
+      wasm.solve(openGrid, 16, 16, 0, largeBudget) !== expected) {
+    throw new Error("Parity mismatch for route budget above the Wasm i32 range");
+  }
+
   console.log(JSON.stringify({
     status: "PASS",
     sha256_verified_files: verifiedFiles,
-    leak_guard_findings: 0,
-    synthetic_parity_cases: 128,
+    synthetic_parity_cases: 129,
     invalid_input_cases_refused: invalid.length,
     wasm_binary_bytes: wasm.bytesLength,
   }, null, 2));

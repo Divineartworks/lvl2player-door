@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Synthetic reproduction runner mirroring the Blood WASM qualification protocol:
- * - Parity check across 256 synthetic 16x16 grids + invalid-input refusal checks
+ * - Parity check across 64 synthetic 16x16 grids and seven invalid-input refusal checks
  * - 3 warmups + 18 rotated measured rounds x 512 route checks per solver
  * - Evaluates the pre-registered >=1.25x & >=14/18 round-win qualification gate
  */
